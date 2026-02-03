@@ -558,6 +558,12 @@ public class ServiceDiscoveryRegistryDirectory<T> extends DynamicDirectory<T> {
             return true;
         }
 
+        if (!Objects.equals(
+                newURL.getMetadataInfo().getRevision(),
+                oldURL.getMetadataInfo().getRevision())) {
+            return true;
+        }
+
         if (oldURL instanceof OverrideInstanceAddressURL || newURL instanceof OverrideInstanceAddressURL) {
             if (!(oldURL instanceof OverrideInstanceAddressURL && newURL instanceof OverrideInstanceAddressURL)) {
                 // sub-class changed
