@@ -24,14 +24,18 @@ import org.apache.dubbo.qos.api.BaseCommand;
 import org.apache.dubbo.qos.api.CommandContext;
 import org.apache.dubbo.registry.Registry;
 import org.apache.dubbo.registry.RegistryFactory;
+import org.apache.dubbo.registry.client.metadata.ServiceInstanceMetadataUtils;
+import org.apache.dubbo.rpc.model.ApplicationModel;
 import org.apache.dubbo.rpc.model.FrameworkModel;
 import org.apache.dubbo.rpc.model.FrameworkServiceRepository;
 import org.apache.dubbo.rpc.model.ProviderModel;
 import org.apache.dubbo.rpc.model.ServiceMetadata;
 
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -68,6 +72,7 @@ public class BaseOffline implements BaseCommand {
 
     public boolean offline(String servicePattern) {
         boolean hasService = false;
+        Set<ApplicationModel> applicationModelsToRefresh = new HashSet<>();
 
         ExecutorService executorService = Executors.newFixedThreadPool(
                 Math.min(Runtime.getRuntime().availableProcessors(), 4), new NamedThreadFactory("Dubbo-Offline"));
@@ -82,6 +87,10 @@ public class BaseOffline implements BaseCommand {
                     List<ProviderModel.RegisterStatedURL> statedUrls = providerModel.getStatedUrl();
                     for (ProviderModel.RegisterStatedURL statedURL : statedUrls) {
                         if (statedURL.isRegistered()) {
+                            if (shouldRefreshMetadata(statedURL)) {
+                                applicationModelsToRefresh.add(
+                                        statedURL.getRegistryUrl().getOrDefaultApplicationModel());
+                            }
                             futures.add(CompletableFuture.runAsync(
                                     () -> {
                                         doUnexport(statedURL);
@@ -93,6 +102,9 @@ public class BaseOffline implements BaseCommand {
             }
             for (CompletableFuture<Void> future : futures) {
                 future.get();
+            }
+            for (ApplicationModel applicationModel : applicationModelsToRefresh) {
+                ServiceInstanceMetadataUtils.refreshMetadataAndInstance(applicationModel);
             }
         } catch (ExecutionException | InterruptedException e) {
             throw new RuntimeException(e);
@@ -112,5 +124,9 @@ public class BaseOffline implements BaseCommand {
         Registry registry = registryFactory.getRegistry(statedURL.getRegistryUrl());
         registry.unregister(statedURL.getProviderUrl());
         statedURL.setRegistered(false);
+    }
+
+    protected boolean shouldRefreshMetadata(ProviderModel.RegisterStatedURL statedURL) {
+        return false;
     }
 }

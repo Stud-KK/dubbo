@@ -37,4 +37,9 @@ public class OfflineApp extends BaseOffline {
             super.doUnexport(statedURL);
         }
     }
+
+    @Override
+    protected boolean shouldRefreshMetadata(ProviderModel.RegisterStatedURL statedURL) {
+        return UrlUtils.isServiceDiscoveryURL(statedURL.getRegistryUrl());
+    }
 }
