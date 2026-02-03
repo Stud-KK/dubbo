@@ -23,13 +23,17 @@ import org.apache.dubbo.qos.api.BaseCommand;
 import org.apache.dubbo.qos.api.CommandContext;
 import org.apache.dubbo.registry.Registry;
 import org.apache.dubbo.registry.RegistryFactory;
+import org.apache.dubbo.registry.client.metadata.ServiceInstanceMetadataUtils;
+import org.apache.dubbo.rpc.model.ApplicationModel;
 import org.apache.dubbo.rpc.model.FrameworkModel;
 import org.apache.dubbo.rpc.model.FrameworkServiceRepository;
 import org.apache.dubbo.rpc.model.ProviderModel;
 import org.apache.dubbo.rpc.model.ServiceMetadata;
 
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public class BaseOnline implements BaseCommand {
     private static final Logger logger = LoggerFactory.getLogger(BaseOnline.class);
@@ -57,6 +61,7 @@ public class BaseOnline implements BaseCommand {
 
     public boolean online(String servicePattern) {
         boolean hasService = false;
+        Set<ApplicationModel> applicationModelsToRefresh = new HashSet<>();
 
         Collection<ProviderModel> providerModelList = serviceRepository.allProviderModels();
         for (ProviderModel providerModel : providerModelList) {
@@ -67,12 +72,19 @@ public class BaseOnline implements BaseCommand {
                 List<ProviderModel.RegisterStatedURL> statedUrls = providerModel.getStatedUrl();
                 for (ProviderModel.RegisterStatedURL statedURL : statedUrls) {
                     if (!statedURL.isRegistered()) {
+                        if (shouldRefreshMetadata(statedURL)) {
+                            applicationModelsToRefresh.add(
+                                    statedURL.getRegistryUrl().getOrDefaultApplicationModel());
+                        }
                         doExport(statedURL);
                     }
                 }
             }
         }
 
+        for (ApplicationModel applicationModel : applicationModelsToRefresh) {
+            ServiceInstanceMetadataUtils.refreshMetadataAndInstance(applicationModel);
+        }
         return hasService;
     }
 
@@ -89,5 +101,9 @@ public class BaseOnline implements BaseCommand {
         Registry registry = registryFactory.getRegistry(statedURL.getRegistryUrl());
         registry.register(statedURL.getProviderUrl());
         statedURL.setRegistered(true);
+    }
+
+    protected boolean shouldRefreshMetadata(ProviderModel.RegisterStatedURL statedURL) {
+        return false;
     }
 }

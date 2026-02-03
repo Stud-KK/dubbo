@@ -36,4 +36,9 @@ public class OnlineApp extends BaseOnline {
             super.doExport(statedURL);
         }
     }
+
+    @Override
+    protected boolean shouldRefreshMetadata(ProviderModel.RegisterStatedURL statedURL) {
+        return UrlUtils.isServiceDiscoveryURL(statedURL.getRegistryUrl());
+    }
 }
